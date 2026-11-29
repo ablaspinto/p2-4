@@ -1,0 +1,23 @@
+{
+  "run": "20261129-172842-baseline",
+  "mode": "mock",
+  "n": 20,
+  "workers": 2,
+  "outage_seconds": 0,
+  "restart_mailin": false,
+  "uploaded": 20,
+  "accepted": 20,
+  "finished": 20,
+  "lost_or_unfinished": 0,
+  "approved": 15,
+  "flagged_for_review": 5,
+  "extraction_failed": 0,
+  "seconds_after_ocr_back": {
+    "min": 2.7,
+    "avg": 11.9,
+    "max": 21.2
+  },
+  "within_target": 20,
+  "breaker_log": [],
+  "pass": true
+}

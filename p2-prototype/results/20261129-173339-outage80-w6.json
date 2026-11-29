@@ -1,0 +1,92 @@
+{
+  "run": "20261129-173339-outage80-w6",
+  "mode": "mock",
+  "n": 80,
+  "workers": 6,
+  "outage_seconds": 30.0,
+  "restart_mailin": false,
+  "uploaded": 80,
+  "accepted": 80,
+  "status_during_outage": {
+    "waiting_for_extraction": 80
+  },
+  "finished": 80,
+  "lost_or_unfinished": 0,
+  "approved": 60,
+  "flagged_for_review": 20,
+  "extraction_failed": 0,
+  "seconds_after_ocr_back": {
+    "min": 3.6,
+    "avg": 17.9,
+    "max": 31.9
+  },
+  "within_target": 80,
+  "breaker_log": [
+    {
+      "t_from_upload": 0.2,
+      "service": "OCR",
+      "state": "open"
+    },
+    {
+      "t_from_upload": 5.3,
+      "service": "OCR",
+      "state": "half_open"
+    },
+    {
+      "t_from_upload": 5.3,
+      "service": "OCR",
+      "state": "open"
+    },
+    {
+      "t_from_upload": 10.3,
+      "service": "OCR",
+      "state": "half_open"
+    },
+    {
+      "t_from_upload": 10.3,
+      "service": "OCR",
+      "state": "open"
+    },
+    {
+      "t_from_upload": 15.4,
+      "service": "OCR",
+      "state": "half_open"
+    },
+    {
+      "t_from_upload": 15.4,
+      "service": "OCR",
+      "state": "open"
+    },
+    {
+      "t_from_upload": 20.6,
+      "service": "OCR",
+      "state": "half_open"
+    },
+    {
+      "t_from_upload": 20.6,
+      "service": "OCR",
+      "state": "open"
+    },
+    {
+      "t_from_upload": 25.7,
+      "service": "OCR",
+      "state": "half_open"
+    },
+    {
+      "t_from_upload": 25.7,
+      "service": "OCR",
+      "state": "open"
+    },
+    {
+      "t_from_upload": 30.7,
+      "service": "OCR",
+      "state": "half_open"
+    },
+    {
+      "t_from_upload": 32.8,
+      "service": "OCR",
+      "state": "closed"
+    }
+  ],
+  "pass": true
+}

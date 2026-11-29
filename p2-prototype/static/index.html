@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scan / Mail-in</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 32px; color: #1f2328; max-width: 1000px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #656d76; margin-bottom: 24px; }
+  .card { border: 1px solid #d0d7de; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+  button { padding: 8px 14px; border-radius: 6px; border: 1px solid #1f6feb; background: #1f6feb; color: #fff; cursor: pointer; }
+  button.secondary { background: #fff; color: #1f6feb; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eaeef2; vertical-align: top; }
+  .pill { padding: 2px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+  .waiting_for_extraction { background: #fff8c5; color: #7d4e00; }
+  .extracting, .extracted { background: #ddf4ff; color: #0969da; }
+  .approved { background: #dafbe1; color: #1a7f37; }
+  .flagged_for_review { background: #ffebe9; color: #cf222e; }
+  .extraction_failed { background: #eaeef2; color: #57606a; }
+  .muted { color: #656d76; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Scan / Mail-in</h1>
+<div class="sub">Upload scanned paper applications (PNG or JPEG). Each one is stored, sent through DM, OCR and Parser, then scored.</div>
+
+<div class="card">
+  <strong>New scan batch</strong><br><br>
+  <input type="file" id="files" multiple accept="image/png,image/jpeg">
+  <button onclick="upload()">Upload batch</button>
+  <button class="secondary" onclick="loadDm()">Import from DM…</button>
+  <div id="dm" style="margin-top:12px"></div>
+</div>
+
+<div class="card">
+  <strong>Batch status</strong> <span class="muted" id="summary"></span>
+  <table><thead><tr><th>Application</th><th>File</th><th>Status</th><th>Details</th></tr></thead>
+  <tbody id="rows"></tbody></table>
+</div>
+
+<script>
+const KEY = {"X-Api-Key": "scan-operator-demo-key"};
+const LABEL = {waiting_for_extraction: "Waiting for extraction", extracting: "Extracting", extracted: "Extracted",
+  approved: "Auto-approved", flagged_for_review: "Flagged for review", extraction_failed: "Extraction failed"};
+const apps = [];
+
+async function upload() {
+  const fd = new FormData();
+  for (const f of document.getElementById("files").files) fd.append("files", f);
+  const r = await fetch("/api/scans", {method: "POST", headers: KEY, body: fd});
+  add((await r.json()).applications);
+}
+async function loadDm() {
+  const r = await fetch("/api/dm/files", {headers: KEY});
+  const js = await r.json();
+  const box = document.getElementById("dm");
+  if (!r.ok) { box.textContent = "DM unavailable: " + js.error; return; }
+  box.innerHTML = js.files.map(f => `<label style="margin-right:12px"><input type="checkbox" value="${f}"> ${f}</label>`).join("")
+    + ' <button onclick="importDm()">Import selected</button>';
+}
+async function importDm() {
+  const names = [...document.querySelectorAll("#dm input:checked")].map(i => i.value);
+  const r = await fetch("/api/scans/import-from-dm", {method: "POST", headers: {...KEY, "Content-Type": "application/json"},
+    body: JSON.stringify({filenames: names})});
+  add((await r.json()).applications);
+}
+function add(list) { for (const a of list) apps.push({...a, status: a.error ? "extraction_failed" : "waiting_for_extraction"}); render(); }
+
+function details(a) {
+  if (a.error) return a.error;
+  if (a.scores) return Object.entries(a.scores).map(([k, v]) =>
+    `${k}: <b style="color:${v >= 0.8 ? '#1a7f37' : '#cf222e'}">${v}</b>${a.reasons[k] ? ' (' + a.reasons[k] + ')' : ''}`).join("<br>");
+  return a.last_error ? `<span class="muted">${a.last_error}</span>` : "";
+}
+function render() {
+  document.getElementById("rows").innerHTML = apps.map(a => `<tr><td>${a.application_id || "—"}</td><td>${a.filename}</td>
+    <td><span class="pill ${a.status}">${LABEL[a.status] || a.status}</span></td><td>${details(a)}</td></tr>`).join("");
+  const c = {}; apps.forEach(a => c[a.status] = (c[a.status] || 0) + 1);
+  document.getElementById("summary").textContent = Object.entries(c).map(([k, v]) => `${v} ${LABEL[k] || k}`).join(" · ");
+}
+setInterval(async () => {
+  for (const a of apps) {
+    if (!a.application_id || ["approved", "flagged_for_review", "extraction_failed"].includes(a.status)) continue;
+    const r = await fetch(`/api/applications/${a.application_id}`, {headers: KEY});
+    if (r.ok) Object.assign(a, await r.json());
+  }
+  render();
+}, 1000);
+</script>
+</body>
+</html>
