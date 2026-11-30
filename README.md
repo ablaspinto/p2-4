@@ -53,7 +53,7 @@ Demo script:
 
 1. Take OCR down: `curl --request POST http://127.0.0.1:8202/_fault/down`
 2. Upload 5 to 10 scans. They all show "Waiting for extraction", and nothing fails.
-3. Optional: stop the Mail-in Service and start it again with `python mailin_service.py`. The applications are still there.
+3. Optional: stop the Mail-in Service and start it again with `python mailin_service.py`. The applications are still there. In real mode, first set the `FORMS_MODE` environment variable to `real` (PowerShell: `$env:FORMS_MODE = "real"`), or it restarts in mock mode.
 4. Bring OCR back: `curl --request POST http://127.0.0.1:8202/_fault/up`
 5. Within a few seconds they move to "Auto-approved" or "Flagged for review" without being uploaded again. Flagged ones show which standard field had a low confidence score and why.
 6. Show the circuit breaker history at http://127.0.0.1:8101/health
@@ -74,7 +74,6 @@ Results are saved as JSON in `results/`.
 Every Forms Services call is in `forms_services/`, and the paths are in `config.py`. Before `--mode real`, check these against your completed Services Investigation notebook:
 
 - DM download query parameter: `DM_DOWNLOAD_FILE_NAME_PARAMETER` in `config.py`, currently `filename`
-- Key holding the OCR output file name in the `processfileasync` response: `OUTPUT_FILE_NAME_KEYS` in `forms_services/ocr_service.py`, which tries `_fileName`, `fileName`, `filename`, and more
 - Parsing Service ReadForm path and request: `PARSING_SERVICE_READ_FORM_PATH` in `config.py` and `read_parsed_fields_of_ocr_text()` in `forms_services/parsing_service.py`, currently `POST /parserservice/api/readform` with the OCR text as a file
 - Parsed field names the real Parsing Service returns: `STANDARD_FIELD_TO_PARSED_FIELD_NAMES` in `config.py`, currently Name, Email, Phone, Mailing Address, Position, and more
 

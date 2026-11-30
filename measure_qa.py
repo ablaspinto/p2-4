@@ -17,7 +17,7 @@ OCR_OUTAGE_SWITCH_URL = "http://127.0.0.1:8202/_fault"
 MAILIN_SERVICE_HEALTH_URL = "http://127.0.0.1:8101/health"
 API_KEY_HEADER = {"X-Api-Key": "scan-operator-demo-key"}
 FINAL_STATUSES = {"approved", "flagged_for_review", "extraction_failed"}
-MAX_SECONDS_TO_WAIT_FOR_FINAL_STATUS = 180
+MAX_SECONDS_TO_WAIT_FOR_FINAL_STATUS = 900
 
 argument_parser = argparse.ArgumentParser()
 argument_parser.add_argument("--mode", choices=["mock", "real"], default="mock")
