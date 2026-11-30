@@ -1,81 +1,77 @@
-"""Shared settings. Every value can be overridden with an environment variable of the same name."""
 import os
 
+def read_text_setting(environment_variable_name, default_value):
+	return os.environ.get(environment_variable_name, default_value)
 
-def env(name, default, cast=str):
-    v = os.environ.get(name)
-    return cast(v) if v is not None else default
+def read_integer_setting(environment_variable_name, default_value):
+	return int(os.environ.get(environment_variable_name, default_value))
 
+def read_decimal_setting(environment_variable_name, default_value):
+	return float(os.environ.get(environment_variable_name, default_value))
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = env("DATA_DIR", os.path.join(HERE, "data"))
+PROJECT_DIRECTORY = os.path.dirname(os.path.abspath(__file__))
+DATA_DIRECTORY = read_text_setting("DATA_DIR", default_value=os.path.join(PROJECT_DIRECTORY, "data"))
 
-# ---- ports ----
-GATEWAY_PORT = env("GATEWAY_PORT", 8000, int)
-MAILIN_PORT = env("MAILIN_PORT", 8101, int)
-PROCESSING_PORT = env("PROCESSING_PORT", 8102, int)
-MOCK_FORMS_PORT = env("MOCK_FORMS_PORT", 8201, int)
-OCR_PROXY_PORT = env("OCR_PROXY_PORT", 8202, int)
+API_GATEWAY_PORT = read_integer_setting("GATEWAY_PORT", default_value=8000)
+MAILIN_SERVICE_PORT = read_integer_setting("MAILIN_PORT", default_value=8101)
+APPLICATION_PROCESSING_SERVICE_PORT = read_integer_setting("PROCESSING_PORT", default_value=8102)
+MOCK_FORMS_SERVICES_PORT = read_integer_setting("MOCK_FORMS_PORT", default_value=8201)
+OCR_OUTAGE_SWITCH_PORT = read_integer_setting("OCR_PROXY_PORT", default_value=8202)
 
-MAILIN_URL = env("MAILIN_URL", f"http://127.0.0.1:{MAILIN_PORT}")
-PROCESSING_URL = env("PROCESSING_URL", f"http://127.0.0.1:{PROCESSING_PORT}")
+MAILIN_SERVICE_URL = read_text_setting("MAILIN_URL", default_value=f"http://127.0.0.1:{MAILIN_SERVICE_PORT}")
+APPLICATION_PROCESSING_SERVICE_URL = read_text_setting(
+	"PROCESSING_URL",
+	default_value=f"http://127.0.0.1:{APPLICATION_PROCESSING_SERVICE_PORT}",
+)
 
-# ---- RIT Forms Services ----
-# FORMS_MODE=mock uses mock_forms.py; FORMS_MODE=real uses the RIT servers.
-FORMS_MODE = env("FORMS_MODE", "mock")
-REAL_BASE = env("REAL_BASE", "https://seappserver1.se.rit.edu")
-_mock_base = f"http://127.0.0.1:{MOCK_FORMS_PORT}"
-FORMS_BASE = REAL_BASE if FORMS_MODE == "real" else _mock_base
+FORMS_SERVICES_MODE = read_text_setting("FORMS_MODE", default_value="mock")
+REAL_FORMS_SERVICES_URL = read_text_setting("REAL_BASE", default_value="https://seappserver1.se.rit.edu")
+MOCK_FORMS_SERVICES_URL = f"http://127.0.0.1:{MOCK_FORMS_SERVICES_PORT}"
+if FORMS_SERVICES_MODE == "real":
+	FORMS_SERVICES_URL = REAL_FORMS_SERVICES_URL
+else:
+	FORMS_SERVICES_URL = MOCK_FORMS_SERVICES_URL
 
-DM_BASE = env("DM_BASE", FORMS_BASE + "/dmservice/api")
-PARSER_BASE = env("PARSER_BASE", FORMS_BASE + "/parserservice/api")
-# OCR always goes through the fault proxy so the outage switch works in both modes.
-OCR_UPSTREAM = env("OCR_UPSTREAM", FORMS_BASE)
-OCR_BASE = env("OCR_BASE", f"http://127.0.0.1:{OCR_PROXY_PORT}")
+DM_SERVICE_URL = read_text_setting("DM_BASE", default_value=FORMS_SERVICES_URL + "/dmservice/api")
+PARSING_SERVICE_URL = read_text_setting("PARSER_BASE", default_value=FORMS_SERVICES_URL + "/parserservice/api")
+OCR_SERVICE_URL = read_text_setting("OCR_UPSTREAM", default_value=FORMS_SERVICES_URL)
+OCR_OUTAGE_SWITCH_URL = read_text_setting("OCR_BASE", default_value=f"http://127.0.0.1:{OCR_OUTAGE_SWITCH_PORT}")
 
-# Endpoint paths (copied from the Services Investigation notebook; check against your completed notebook)
-DM_LIST_PATH = env("DM_LIST_PATH", "/listfiles")
-DM_DOWNLOAD_PATH = env("DM_DOWNLOAD_PATH", "/downloadfile")
-DM_DOWNLOAD_PARAM = env("DM_DOWNLOAD_PARAM", "filename")
-OCR_ASYNC_PATH = env("OCR_ASYNC_PATH", "/ocrservice/api/processfileasync")
-OCR_RESULT_PATH = env("OCR_RESULT_PATH", "/OCRService/api/GetProcessedFile")
-PARSER_READFORM_PATH = env("PARSER_READFORM_PATH", "/readform")
+DM_LIST_FILES_PATH = read_text_setting("DM_LIST_PATH", default_value="/listfiles")
+DM_DOWNLOAD_FILE_PATH = read_text_setting("DM_DOWNLOAD_PATH", default_value="/downloadfile")
+DM_DOWNLOAD_FILE_NAME_PARAMETER = read_text_setting("DM_DOWNLOAD_PARAM", default_value="filename")
+OCR_PROCESS_FILE_ASYNC_PATH = read_text_setting("OCR_ASYNC_PATH", default_value="/ocrservice/api/processfileasync")
+OCR_GET_PROCESSED_FILE_PATH = read_text_setting("OCR_RESULT_PATH", default_value="/OCRService/api/GetProcessedFile")
+PARSING_SERVICE_READ_FORM_PATH = read_text_setting("PARSER_READFORM_PATH", default_value="/readform")
 
-# The real DM only accepts uploads over FTP. Leave DM_FTP_HOST empty to skip storing new uploads in DM
-# (images imported FROM DM are already there). The mock DM accepts an HTTP upload instead.
-DM_FTP_HOST = env("DM_FTP_HOST", "")
-DM_FTP_USER = env("DM_FTP_USER", "anonymous")
-DM_FTP_PASS = env("DM_FTP_PASS", "")
-DM_FTP_DIR = env("DM_FTP_DIR", "/")
+DM_FTP_HOST = read_text_setting("DM_FTP_HOST", default_value="")
+DM_FTP_USERNAME = read_text_setting("DM_FTP_USER", default_value="anonymous")
+DM_FTP_PASSWORD = read_text_setting("DM_FTP_PASS", default_value="")
+DM_FTP_DIRECTORY = read_text_setting("DM_FTP_DIR", default_value="/")
 
-HTTP_TIMEOUT = env("HTTP_TIMEOUT", 10.0, float)
-OCR_POLL_SECONDS = env("OCR_POLL_SECONDS", 0.5, float)
-OCR_MAX_WAIT_SECONDS = env("OCR_MAX_WAIT_SECONDS", 60.0, float)
+HTTP_TIMEOUT_SECONDS = read_decimal_setting("HTTP_TIMEOUT", default_value=10.0)
+SECONDS_BETWEEN_OCR_POLLS = read_decimal_setting("OCR_POLL_SECONDS", default_value=0.5)
+MAX_SECONDS_TO_WAIT_FOR_OCR = read_decimal_setting("OCR_MAX_WAIT_SECONDS", default_value=60.0)
 
-# ---- Mail-in Service resilience (the tactic under test) ----
-WORKERS = env("WORKERS", 2, int)                       # concurrent extraction workers
-BREAKER_FAILURES = env("BREAKER_FAILURES", 3, int)     # consecutive failures before the circuit opens
-BREAKER_OPEN_SECONDS = env("BREAKER_OPEN_SECONDS", 5.0, float)  # wait before a half-open probe
-LEASE_SECONDS = env("LEASE_SECONDS", 120, int)         # a claimed job returns to the queue if a worker dies
+EXTRACTION_WORKER_COUNT = read_integer_setting("WORKERS", default_value=2)
+FAILURES_BEFORE_CIRCUIT_OPENS = read_integer_setting("BREAKER_FAILURES", default_value=3)
+SECONDS_BEFORE_PROBE_CALL = read_decimal_setting("BREAKER_OPEN_SECONDS", default_value=5.0)
+EXTRACTION_LEASE_SECONDS = read_integer_setting("LEASE_SECONDS", default_value=120)
 
-# ---- Application Processing ----
-CONFIDENCE_THRESHOLD = env("CONFIDENCE_THRESHOLD", 0.80, float)
-REQUIRED_FIELDS = ["name", "email", "phone", "address", "position"]
-OPTIONAL_FIELDS = ["location", "availability", "work_authorization"]
-# Parser labels (lowercased) -> standard field. Add the labels your real Parser returns.
-FIELD_ALIASES = {
-    "name": ["name", "full name", "applicant name", "candidate name", "applicant"],
-    "email": ["email", "e-mail", "email address"],
-    "phone": ["phone", "phone number", "telephone", "cell", "contact number"],
-    "address": ["address", "mailing address", "street address", "home address"],
-    "position": ["position", "position applied for", "job title", "job", "job id"],
-    "location": ["location", "preferred location", "city"],
-    "availability": ["availability", "start date", "available"],
-    "work_authorization": ["work authorization", "authorized to work", "work authorized"],
+CONFIDENCE_THRESHOLD = read_decimal_setting("CONFIDENCE_THRESHOLD", default_value=0.80)
+REQUIRED_STANDARD_FIELDS = ["name", "email", "phone", "address", "position"]
+OPTIONAL_STANDARD_FIELDS = ["location", "availability", "work_authorization"]
+STANDARD_FIELD_TO_PARSED_FIELD_NAMES = {
+	"name": ["name", "full name", "applicant name", "candidate name", "applicant"],
+	"email": ["email", "e-mail", "email address"],
+	"phone": ["phone", "phone number", "telephone", "cell", "contact number"],
+	"address": ["address", "mailing address", "street address", "home address"],
+	"position": ["position", "position applied for", "job title", "job", "job id"],
+	"location": ["location", "preferred location", "city"],
+	"availability": ["availability", "start date", "available"],
+	"work_authorization": ["work authorization", "authorized to work", "work authorized"],
 }
 
-# ---- Gateway ----
-OPERATOR_API_KEY = env("OPERATOR_API_KEY", "scan-operator-demo-key")
+SCAN_OPERATOR_API_KEY = read_text_setting("OPERATOR_API_KEY", default_value="scan-operator-demo-key")
 
-# ---- Mock Forms Services ----
-MOCK_OCR_DELAY = env("MOCK_OCR_DELAY", 2.0, float)     # seconds the mock OCR takes per image
+MOCK_OCR_DELAY_SECONDS = read_decimal_setting("MOCK_OCR_DELAY", default_value=2.0)
