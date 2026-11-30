@@ -2,91 +2,169 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Scan / Mail-in</title>
+<title>Scan/Mail-in</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 32px; color: #1f2328; max-width: 1000px; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  .sub { color: #656d76; margin-bottom: 24px; }
-  .card { border: 1px solid #d0d7de; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
-  button { padding: 8px 14px; border-radius: 6px; border: 1px solid #1f6feb; background: #1f6feb; color: #fff; cursor: pointer; }
-  button.secondary { background: #fff; color: #1f6feb; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eaeef2; vertical-align: top; }
-  .pill { padding: 2px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
-  .waiting_for_extraction { background: #fff8c5; color: #7d4e00; }
-  .extracting, .extracted { background: #ddf4ff; color: #0969da; }
-  .approved { background: #dafbe1; color: #1a7f37; }
-  .flagged_for_review { background: #ffebe9; color: #cf222e; }
-  .extraction_failed { background: #eaeef2; color: #57606a; }
-  .muted { color: #656d76; font-size: 12px; }
+	body { font-family: system-ui, sans-serif; margin: 32px; color: #1f2328; max-width: 1000px; }
+	h1 { font-size: 22px; margin: 0 0 4px; }
+	.sub { color: #656d76; margin-bottom: 24px; }
+	.card { border: 1px solid #d0d7de; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+	button { padding: 8px 14px; border-radius: 6px; border: 1px solid #1f6feb; background: #1f6feb; color: #fff; cursor: pointer; }
+	button.secondary { background: #fff; color: #1f6feb; }
+	table { width: 100%; border-collapse: collapse; font-size: 14px; }
+	th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eaeef2; vertical-align: top; }
+	.pill { padding: 2px 8px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
+	.waiting_for_extraction { background: #fff8c5; color: #7d4e00; }
+	.extracting, .extracted { background: #ddf4ff; color: #0969da; }
+	.approved { background: #dafbe1; color: #1a7f37; }
+	.flagged_for_review { background: #ffebe9; color: #cf222e; }
+	.extraction_failed { background: #eaeef2; color: #57606a; }
+	.muted { color: #656d76; font-size: 12px; }
 </style>
 </head>
 <body>
-<h1>Scan / Mail-in</h1>
-<div class="sub">Upload scanned paper applications (PNG or JPEG). Each one is stored, sent through DM, OCR and Parser, then scored.</div>
+<h1>Scan/Mail-in</h1>
+<div class="sub">Upload scanned paper applications (PNG or JPEG). Each one is stored in DM, sent through OCR and the Parsing Service, then scored.</div>
 
 <div class="card">
-  <strong>New scan batch</strong><br><br>
-  <input type="file" id="files" multiple accept="image/png,image/jpeg">
-  <button onclick="upload()">Upload batch</button>
-  <button class="secondary" onclick="loadDm()">Import from DM…</button>
-  <div id="dm" style="margin-top:12px"></div>
+	<strong>New scan batch</strong><br><br>
+	<input type="file" id="files" multiple accept="image/png,image/jpeg">
+	<button onclick="uploadScans()">Upload batch</button>
+	<button class="secondary" onclick="showDmFiles()">Import from DM…</button>
+	<div id="dm" style="margin-top:12px"></div>
 </div>
 
 <div class="card">
-  <strong>Batch status</strong> <span class="muted" id="summary"></span>
-  <table><thead><tr><th>Application</th><th>File</th><th>Status</th><th>Details</th></tr></thead>
-  <tbody id="rows"></tbody></table>
+	<strong>Batch status</strong> <span class="muted" id="summary"></span>
+	<table>
+		<thead><tr><th>Application</th><th>File</th><th>Status</th><th>Details</th></tr></thead>
+		<tbody id="rows"></tbody>
+	</table>
 </div>
 
 <script>
-const KEY = {"X-Api-Key": "scan-operator-demo-key"};
-const LABEL = {waiting_for_extraction: "Waiting for extraction", extracting: "Extracting", extracted: "Extracted",
-  approved: "Auto-approved", flagged_for_review: "Flagged for review", extraction_failed: "Extraction failed"};
-const apps = [];
+const API_KEY_HEADER = {"X-Api-Key": "scan-operator-demo-key"};
+const STATUS_TO_LABEL = {
+	waiting_for_extraction: "Waiting for extraction",
+	extracting: "Extracting",
+	extracted: "Extracted",
+	approved: "Auto-approved",
+	flagged_for_review: "Flagged for review",
+	extraction_failed: "Extraction failed",
+};
+const FINAL_STATUSES = ["approved", "flagged_for_review", "extraction_failed"];
+const CONFIDENCE_THRESHOLD = 0.8;
+const applications = [];
 
-async function upload() {
-  const fd = new FormData();
-  for (const f of document.getElementById("files").files) fd.append("files", f);
-  const r = await fetch("/api/scans", {method: "POST", headers: KEY, body: fd});
-  add((await r.json()).applications);
+async function uploadScans() {
+	const formData = new FormData();
+	for (const file of document.getElementById("files").files) {
+		formData.append("files", file);
+	}
+	const response = await fetch("/api/scans", {method: "POST", headers: API_KEY_HEADER, body: formData});
+	addApplications((await response.json()).applications);
 }
-async function loadDm() {
-  const r = await fetch("/api/dm/files", {headers: KEY});
-  const js = await r.json();
-  const box = document.getElementById("dm");
-  if (!r.ok) { box.textContent = "DM unavailable: " + js.error; return; }
-  box.innerHTML = js.files.map(f => `<label style="margin-right:12px"><input type="checkbox" value="${f}"> ${f}</label>`).join("")
-    + ' <button onclick="importDm()">Import selected</button>';
-}
-async function importDm() {
-  const names = [...document.querySelectorAll("#dm input:checked")].map(i => i.value);
-  const r = await fetch("/api/scans/import-from-dm", {method: "POST", headers: {...KEY, "Content-Type": "application/json"},
-    body: JSON.stringify({filenames: names})});
-  add((await r.json()).applications);
-}
-function add(list) { for (const a of list) apps.push({...a, status: a.error ? "extraction_failed" : "waiting_for_extraction"}); render(); }
 
-function details(a) {
-  if (a.error) return a.error;
-  if (a.scores) return Object.entries(a.scores).map(([k, v]) =>
-    `${k}: <b style="color:${v >= 0.8 ? '#1a7f37' : '#cf222e'}">${v}</b>${a.reasons[k] ? ' (' + a.reasons[k] + ')' : ''}`).join("<br>");
-  return a.last_error ? `<span class="muted">${a.last_error}</span>` : "";
+async function showDmFiles() {
+	const response = await fetch("/api/dm/files", {headers: API_KEY_HEADER});
+	const responseBody = await response.json();
+	const dmFileList = document.getElementById("dm");
+	if (!response.ok) {
+		dmFileList.textContent = "DM unavailable: " + responseBody.error;
+		return;
+	}
+	const fileCheckboxes = responseBody.files
+		.map(fileName => `<label style="margin-right:12px"><input type="checkbox" value="${fileName}"> ${fileName}</label>`)
+		.join("");
+	dmFileList.innerHTML = fileCheckboxes + ' <button onclick="importSelectedDmFiles()">Import selected</button>';
 }
-function render() {
-  document.getElementById("rows").innerHTML = apps.map(a => `<tr><td>${a.application_id || "—"}</td><td>${a.filename}</td>
-    <td><span class="pill ${a.status}">${LABEL[a.status] || a.status}</span></td><td>${details(a)}</td></tr>`).join("");
-  const c = {}; apps.forEach(a => c[a.status] = (c[a.status] || 0) + 1);
-  document.getElementById("summary").textContent = Object.entries(c).map(([k, v]) => `${v} ${LABEL[k] || k}`).join(" · ");
+
+async function importSelectedDmFiles() {
+	const fileNames = [...document.querySelectorAll("#dm input:checked")].map(checkbox => checkbox.value);
+	const response = await fetch("/api/scans/import-from-dm", {
+		method: "POST",
+		headers: {...API_KEY_HEADER, "Content-Type": "application/json"},
+		body: JSON.stringify({filenames: fileNames}),
+	});
+	addApplications((await response.json()).applications);
 }
-setInterval(async () => {
-  for (const a of apps) {
-    if (!a.application_id || ["approved", "flagged_for_review", "extraction_failed"].includes(a.status)) continue;
-    const r = await fetch(`/api/applications/${a.application_id}`, {headers: KEY});
-    if (r.ok) Object.assign(a, await r.json());
-  }
-  render();
-}, 1000);
+
+function addApplications(newApplications) {
+	for (const application of newApplications) {
+		let status = "waiting_for_extraction";
+		if (application.error) {
+			status = "extraction_failed";
+		}
+		applications.push({...application, status});
+	}
+	renderApplications();
+}
+
+function describeFieldScore(application, field, score) {
+	let scoreColor = "#cf222e";
+	if (score >= CONFIDENCE_THRESHOLD) {
+		scoreColor = "#1a7f37";
+	}
+	const reason = application.reasons[field];
+	let reasonText = "";
+	if (reason) {
+		reasonText = ` (${reason})`;
+	}
+	return `${field}: <b style="color:${scoreColor}">${score}</b>${reasonText}`;
+}
+
+function describeDetails(application) {
+	if (application.error) {
+		return application.error;
+	}
+	if (application.scores) {
+		return Object.entries(application.scores)
+			.map(([field, score]) => describeFieldScore(application, field, score))
+			.join("<br>");
+	}
+	if (application.last_error) {
+		return `<span class="muted">${application.last_error}</span>`;
+	}
+	return "";
+}
+
+function describeRow(application) {
+	const applicationIDText = application.application_id || "—";
+	const statusLabel = STATUS_TO_LABEL[application.status] || application.status;
+	const details = describeDetails(application);
+	return `<tr><td>${applicationIDText}</td><td>${application.filename}</td>
+		<td><span class="pill ${application.status}">${statusLabel}</span></td><td>${details}</td></tr>`;
+}
+
+function describeStatusCounts() {
+	const statusToCount = {};
+	for (const application of applications) {
+		statusToCount[application.status] = (statusToCount[application.status] || 0) + 1;
+	}
+	return Object.entries(statusToCount)
+		.map(([status, count]) => `${count} ${STATUS_TO_LABEL[status] || status}`)
+		.join(" · ");
+}
+
+function renderApplications() {
+	document.getElementById("rows").innerHTML = applications.map(describeRow).join("");
+	document.getElementById("summary").textContent = describeStatusCounts();
+}
+
+async function refreshUnfinishedApplications() {
+	for (const application of applications) {
+		const isUnfinished = application.application_id && !FINAL_STATUSES.includes(application.status);
+		if (!isUnfinished) {
+			continue;
+		}
+		const response = await fetch(`/api/applications/${application.application_id}`, {headers: API_KEY_HEADER});
+		if (response.ok) {
+			Object.assign(application, await response.json());
+		}
+	}
+	renderApplications();
+}
+
+setInterval(refreshUnfinishedApplications, 1000);
 </script>
 </body>
 </html>
