@@ -1,0 +1,23 @@
+{
+  "run": "20261130-140832-real-baseline",
+  "mode": "real",
+  "n": 20,
+  "workers": 2,
+  "outage_seconds": 0,
+  "restart_mailin": false,
+  "uploaded": 20,
+  "accepted": 20,
+  "finished": 20,
+  "lost_or_unfinished": 0,
+  "approved": 14,
+  "flagged_for_review": 6,
+  "extraction_failed": 0,
+  "seconds_after_ocr_back": {
+    "min": 5.7,
+    "avg": 26.8,
+    "max": 48.4
+  },
+  "within_target": 20,
+  "breaker_log": [],
+  "pass": true
+}

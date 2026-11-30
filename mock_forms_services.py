@@ -52,7 +52,7 @@ def process_file_async():
 	ready_time = time.time() + config.MOCK_OCR_DELAY_SECONDS
 	with output_files_lock:
 		output_file_name_to_ready_time_and_text[output_file_name] = (ready_time, ocr_text)
-	return jsonify(_fileName=output_file_name)
+	return jsonify(_outputFilePath=output_file_name)
 
 @app.get("/OCRService/api/GetProcessedFile")
 def get_processed_file():
@@ -68,12 +68,12 @@ def get_processed_file():
 @app.post("/parserservice/api/readform")
 def read_form():
 	ocr_text = request.files["file"].read().decode("utf-8", "replace")
-	parsed_field_name_to_value = {}
+	parsed_fields = []
 	for line in ocr_text.splitlines():
 		if ":" in line:
 			parsed_field_name, value = line.split(":", 1)
-			parsed_field_name_to_value[parsed_field_name.strip()] = value.strip()
-	return jsonify(parsed_field_name_to_value)
+			parsed_fields.append({"fieldName": parsed_field_name.strip(), "fieldValue": value.strip()})
+	return jsonify(allFields=parsed_fields)
 
 if __name__ == "__main__":
 	logging.getLogger("werkzeug").setLevel(logging.WARNING)
